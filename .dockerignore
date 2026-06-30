@@ -1,0 +1,19 @@
+# Keep secrets and local-only files out of the build context.
+test.sh
+.env
+.env.*
+!.env.example
+
+# VCS / IDE / tooling.
+.git
+.gitignore
+.idea
+.claude
+
+# Docs and local artifacts (the binary is self-contained).
+*.md
+*.log
+
+# Build output.
+weather-api
+/out

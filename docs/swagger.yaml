@@ -1,0 +1,381 @@
+basePath: /
+definitions:
+  models.ErrorResponse:
+    properties:
+      detail:
+        example: from must be earlier than to
+        type: string
+      error:
+        example: invalid request
+        type: string
+      request_id:
+        example: a1b2c3d4
+        type: string
+    type: object
+  models.Observation:
+    properties:
+      feels_like_c:
+        example: 33.2
+        type: number
+      fetch_time:
+        example: "2026-06-29T20:36:01Z"
+        type: string
+      humidity_pct:
+        example: 62.5
+        type: number
+      obs_time:
+        example: "2026-06-29T20:35:00Z"
+        type: string
+      pressure_msl_hpa:
+        example: 1013.4
+        type: number
+      pressure_station_hpa:
+        example: 1009.2
+        type: number
+      station:
+        example: KLZU
+        type: string
+      station_id:
+        example: 1
+        type: integer
+      temp_c:
+        example: 31
+        type: number
+      wind_speed_ms:
+        example: 3.1
+        type: number
+    type: object
+  models.ObservationQueryEcho:
+    properties:
+      from:
+        example: "2026-06-28T20:35:00Z"
+        type: string
+      order:
+        example: desc
+        type: string
+      station:
+        example: KLZU
+        type: string
+      station_id:
+        example: 1
+        type: integer
+      to:
+        example: "2026-06-29T20:35:00Z"
+        type: string
+    type: object
+  models.ObservationsResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/models.Observation'
+        type: array
+      page:
+        $ref: '#/definitions/models.Page'
+      query:
+        $ref: '#/definitions/models.ObservationQueryEcho'
+    type: object
+  models.Page:
+    properties:
+      count:
+        example: 42
+        type: integer
+      limit:
+        example: 500
+        type: integer
+      offset:
+        example: 0
+        type: integer
+    type: object
+  models.Station:
+    properties:
+      active:
+        example: true
+        type: boolean
+      city:
+        example: Lawrenceville
+        type: string
+      id:
+        example: 1
+        type: integer
+      location_code:
+        example: KLZU
+        type: string
+      provider:
+        example: weather.gov
+        type: string
+      state_code:
+        example: GA
+        type: string
+    type: object
+  models.StationsResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/models.Station'
+        type: array
+      page:
+        $ref: '#/definitions/models.Page'
+    type: object
+info:
+  contact:
+    name: Weather API
+  description: Read-only REST API for weather stations and their observations. Query
+    observations by station and either an explicit from/to window or a from/to anchor
+    plus a lookback duration. All inputs are strictly validated and every value is
+    sent to PostgreSQL as a bound parameter.
+  title: Weather API
+  version: "1.0"
+paths:
+  /api/v1/observations:
+    get:
+      description: Returns observations for one station within a time window. Provide
+        the station via the required `station_id`. Choose a window with either `from`+`to`,
+        or `to`+`lookback`, or `from`+`lookback`, or `lookback` alone (relative to
+        now). Timestamps are RFC3339 (a bare YYYY-MM-DD date is accepted as midnight
+        UTC); `lookback` is a Go duration such as `24h` or `90m`.
+      parameters:
+      - description: Station id (weather_stations.id)
+        in: query
+        name: station_id
+        required: true
+        type: integer
+      - description: Optional station code filter, e.g. KLZU
+        in: query
+        name: station
+        type: string
+      - description: Window start (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: Window end (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - description: Lookback duration, e.g. 24h, 90m, 1h30m
+        in: query
+        name: lookback
+        type: string
+      - description: 'Sort by obs_time: asc or desc (default desc)'
+        enum:
+        - asc
+        - desc
+        in: query
+        name: order
+        type: string
+      - description: Page size (default 500)
+        in: query
+        name: limit
+        type: integer
+      - description: Row offset (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ObservationsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Query weather observations
+      tags:
+      - observations
+  /api/v1/stations:
+    get:
+      description: Returns weather stations, optionally filtered. All filters are
+        bound as SQL parameters.
+      parameters:
+      - description: Filter by active flag
+        in: query
+        name: active
+        type: boolean
+      - description: Two-letter state code, e.g. GA
+        in: query
+        name: state
+        type: string
+      - description: Exact provider match, e.g. weather.gov
+        in: query
+        name: provider
+        type: string
+      - description: Case-insensitive substring match on city
+        in: query
+        name: q
+        type: string
+      - description: Page size (default 500)
+        in: query
+        name: limit
+        type: integer
+      - description: Row offset (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.StationsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: List weather stations
+      tags:
+      - stations
+  /api/v1/stations/{id}:
+    get:
+      description: Returns one weather station by its numeric id.
+      parameters:
+      - description: Station id
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Station'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Get a single weather station
+      tags:
+      - stations
+  /api/v1/stations/{id}/observations:
+    get:
+      description: Same as /observations but the station id is taken from the path.
+        Provide a window with `from`+`to`, `to`+`lookback`, `from`+`lookback`, or
+        `lookback` alone.
+      parameters:
+      - description: Station id
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Optional station code filter, e.g. KLZU
+        in: query
+        name: station
+        type: string
+      - description: Window start (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: from
+        type: string
+      - description: Window end (RFC3339 or YYYY-MM-DD)
+        in: query
+        name: to
+        type: string
+      - description: Lookback duration, e.g. 24h, 90m, 1h30m
+        in: query
+        name: lookback
+        type: string
+      - description: 'Sort by obs_time: asc or desc (default desc)'
+        enum:
+        - asc
+        - desc
+        in: query
+        name: order
+        type: string
+      - description: Page size (default 500)
+        in: query
+        name: limit
+        type: integer
+      - description: Row offset (default 0)
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.ObservationsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      security:
+      - ApiKeyAuth: []
+      summary: Query observations for a station (nested route)
+      tags:
+      - observations
+  /healthz:
+    get:
+      description: Returns 200 as long as the process is running. Does not touch the
+        database.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Liveness probe
+      tags:
+      - health
+  /readyz:
+    get:
+      description: Returns 200 only when the database is reachable, otherwise 503.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/models.ErrorResponse'
+      summary: Readiness probe
+      tags:
+      - health
+schemes:
+- http
+- https
+securityDefinitions:
+  ApiKeyAuth:
+    description: Optional. Required only when the server is started with API_KEY set.
+    in: header
+    name: X-API-Key
+    type: apiKey
+swagger: "2.0"
